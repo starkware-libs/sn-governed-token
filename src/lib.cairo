@@ -1,5 +1,6 @@
 #[starknet::contract]
 pub mod token {
+    use core::num::traits::Zero;
     use openzeppelin::access::accesscontrol::AccessControlComponent;
     use openzeppelin::introspection::src5::SRC5Component;
     use openzeppelin::token::erc20::ERC20Component;
@@ -8,8 +9,8 @@ pub mod token {
     use openzeppelin::utils::cryptography::snip12::SNIP12Metadata;
     use starknet::ContractAddress;
     use starknet::storage::{StoragePointerReadAccess, StoragePointerWriteAccess};
-    use starkware_utils::components::blocklist::blocklist::blocklist as BlocklistComponent;
-    use starkware_utils::components::blocklist::blocklist::blocklist::InternalTrait as BlocklistInternalTrait;
+    use starkware_utils::components::clearlist::clearlist::clearlist as ClearlistComponent;
+    use starkware_utils::components::clearlist::clearlist::clearlist::InternalTrait as ClearlistInternalTrait;
     use starkware_utils::components::pausable::PausableComponent;
     use starkware_utils::components::pausable::PausableComponent::InternalTrait as PausableInternal;
     use starkware_utils::components::replaceability::ReplaceabilityComponent;
@@ -20,7 +21,7 @@ pub mod token {
 
     impl SNIP12MetadataImpl of SNIP12Metadata {
         fn name() -> felt252 {
-            'SN_STABLECOIN'
+            'SN_GOVERNED_TOKEN'
         }
 
         fn version() -> felt252 {
@@ -29,7 +30,7 @@ pub mod token {
     }
 
     component!(path: ERC20Component, storage: erc20, event: ERC20Event);
-    component!(path: BlocklistComponent, storage: blocklist, event: BlocklistEvent);
+    component!(path: ClearlistComponent, storage: clearlist, event: ClearlistEvent);
     component!(path: AccessControlComponent, storage: accesscontrol, event: AccessControlEvent);
     component!(path: NoncesComponent, storage: nonce, event: NoncesEvent);
     component!(path: SRC5Component, storage: src5, event: SRC5Event);
@@ -63,9 +64,8 @@ pub mod token {
     impl SNIP12MetadataExternal =
         ERC20Component::SNIP12MetadataExternalImpl<ContractState>;
 
-
     #[abi(embed_v0)]
-    impl BlocklistImpl = BlocklistComponent::BlocklistImpl<ContractState>;
+    impl ClearlistImpl = ClearlistComponent::ClearlistImpl<ContractState>;
 
     // Internal
     impl ERC20InternalImpl = ERC20Component::InternalImpl<ContractState>;
@@ -76,7 +76,7 @@ pub mod token {
         #[substorage(v0)]
         erc20: ERC20Component::Storage,
         #[substorage(v0)]
-        blocklist: BlocklistComponent::Storage,
+        clearlist: ClearlistComponent::Storage,
         #[substorage(v0)]
         accesscontrol: AccessControlComponent::Storage,
         #[substorage(v0)]
@@ -99,7 +99,7 @@ pub mod token {
         #[flat]
         ERC20Event: ERC20Component::Event,
         #[flat]
-        BlocklistEvent: BlocklistComponent::Event,
+        ClearlistEvent: ClearlistComponent::Event,
         #[flat]
         AccessControlEvent: AccessControlComponent::Event,
         #[flat]
@@ -137,8 +137,9 @@ pub mod token {
             amount: u256,
         ) {
             self.get_contract().pausable.assert_not_paused();
-            self.get_contract().blocklist.assert_not_blocked(from);
-            self.get_contract().blocklist.assert_not_blocked(recipient);
+            let mut contract = self.get_contract_mut();
+            contract.assert_address_allowed(from);
+            contract.assert_address_allowed(recipient);
         }
 
         fn after_update(
@@ -187,6 +188,16 @@ pub mod token {
     impl InternalImpl of InternalTrait {
         fn _set_decimals(ref self: ContractState, decimals: u8) {
             self.decimals.write(decimals);
+        }
+
+        fn assert_address_allowed(ref self: ContractState, account: ContractAddress) {
+            if (account.is_zero()) {
+                return;
+            }
+            if (self.roles.is_token_admin(account)) {
+                return;
+            }
+            self.clearlist.assert_cleared(account);
         }
     }
 }

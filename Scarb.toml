@@ -6,13 +6,13 @@ edition = "2024_07"
 [dependencies]
 starknet = "2.12.0"
 openzeppelin = "2.0.0"
-starkware_utils = { git ="https://github.com/starkware-libs/starkware-starknet-utils", rev="42adb5044b83e447e4eb60e9f0453252716ca16f" }
+starkware_utils = { git ="https://github.com/starkware-libs/starkware-starknet-utils", rev="38487a4cf2447b1cdcf20f9fba67dccc15d8df4e" }
 
 [dev-dependencies]
-snforge_std = "0.45.0"
+snforge_std = "0.48.0"
 assert_macros = "2.12.0"
 openzeppelin_testing = "4.2.0"
-starkware_utils_testing = { git="https://github.com/starkware-libs/starkware-starknet-utils", rev="42adb5044b83e447e4eb60e9f0453252716ca16f" }
+starkware_utils_testing = { git="https://github.com/starkware-libs/starkware-starknet-utils", rev="38487a4cf2447b1cdcf20f9fba67dccc15d8df4e" }
 
 [[target.starknet-contract]]
 sierra = true
